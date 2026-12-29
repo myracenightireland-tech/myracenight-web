@@ -30,7 +30,6 @@ export default function PlayerEventPage() {
   const [ticket, setTicket] = useState<TicketType | null>(null);
   const [races, setRaces] = useState<Race[]>([]);
   const [horses, setHorses] = useState<Horse[]>([]);
-  const [myHorses, setMyHorses] = useState<Horse[]>([]);
   const [credits, setCredits] = useState<number>(0);
   const [myBets, setMyBets] = useState<Bet[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,6 +47,9 @@ export default function PlayerEventPage() {
   // (falls back to the REST-loaded status).
   const raceStatuses = useLiveStore((s) => s.raceStatuses);
   const liveRaceStatus = (race: Race) => (raceStatuses[race.id] as Race['status']) || race.status;
+
+  // Derived, so it is right even when the user loads after the horses do.
+  const myHorses = user?.id ? horses.filter((h) => h.userId === user.id) : [];
 
   // Viewer's staked credits / payouts per horse for a race (racecard slots).
   const stakesForRace = (raceId: string) =>
@@ -104,7 +106,6 @@ export default function PlayerEventPage() {
       try {
         const horsesData = await api.getEventHorses(eventId);
         setHorses(horsesData);
-        setMyHorses(horsesData.filter((h: Horse) => h.userId === user?.id));
       } catch (err) { console.log('Horses not available yet'); }
       try { await api.initializeCredits(eventId); } catch (err) { console.log('Credits already initialized'); }
       try { const creditsData = await api.getMyBalance(eventId); setCredits(creditsData.balance || myTicket.startingCredits || 0); } catch (err) { setCredits(myTicket.startingCredits || 0); }
@@ -113,6 +114,24 @@ export default function PlayerEventPage() {
     } catch (err: any) { setError(err.message || 'Failed to load event'); }
     finally { setIsLoading(false); }
   };
+
+  // When a race changes state or a bet settles, quietly refresh what the cards
+  // are built from (odds, results, payouts). Failures keep what is on screen.
+  const settledCount = useLiveStore((s) => s.settledCount);
+  useEffect(() => {
+    if (Object.keys(raceStatuses).length === 0 && settledCount === 0) return;
+    const t = setTimeout(async () => {
+      const [racesRes, horsesRes, betsRes] = await Promise.allSettled([
+        api.getEventRaces(eventId),
+        api.getEventHorses(eventId),
+        api.getMyBets(eventId),
+      ]);
+      if (racesRes.status === 'fulfilled') setRaces(racesRes.value);
+      if (horsesRes.status === 'fulfilled') setHorses(horsesRes.value);
+      if (betsRes.status === 'fulfilled') setMyBets(betsRes.value);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [eventId, raceStatuses, settledCount]);
 
   const handleBetPlaced = () => { loadEventData(); };
 
@@ -127,8 +146,8 @@ export default function PlayerEventPage() {
     } catch (err: any) { alert(err.message || 'Failed to process top-up. Please try again.'); }
   };
 
-  const getRaceStatusBadge = (race: Race) => {
-    switch (race.status) {
+  const getRaceStatusBadge = (status: Race['status']) => {
+    switch (status) {
       case 'BETTING_OPEN': return <Badge className="bg-green-500">Betting Open</Badge>;
       case 'BETTING_CLOSED': return <Badge className="bg-yellow-500">Betting Closed</Badge>;
       case 'IN_PROGRESS': return <Badge className="bg-red-500">Racing!</Badge>;
@@ -138,7 +157,7 @@ export default function PlayerEventPage() {
     }
   };
 
-  const canBetOnRace = (race: Race) => race.status === 'BETTING_OPEN';
+  const canBetOnRace = (race: Race) => liveRaceStatus(race) === 'BETTING_OPEN';
 
   if (isLoading) return <div className="min-h-screen bg-racing-black flex items-center justify-center"><Spinner size="lg" /></div>;
 
@@ -350,12 +369,15 @@ export default function PlayerEventPage() {
                 const raceHorses = horses.filter(h => h.raceId === race.id || h.raceNumber === race.raceNumber);
                 const myBetOnRace = myBets.find(b => b.raceId === race.id);
                 const status = liveRaceStatus(race);
+                const raceBets = myBets.filter((b) => b.raceId === race.id);
+                const raceWinnings = Object.values(payoutsForRace(race.id)).reduce((sum, n) => sum + n, 0);
+                const winner = raceHorses.find((h) => h.finalPosition === 1);
                 const myRaceHorseIds = raceHorses.filter(h => h.userId === user?.id).map(h => h.id);
                 return (
                   <Card key={race.id} className={canBetOnRace(race) ? 'border-green-500/30' : ''}>
                     <div className="flex items-start justify-between mb-4">
                       <div>
-                        <div className="flex items-center gap-3 mb-1"><h3 className="text-lg font-semibold text-white">Race {race.raceNumber}: {race.name || `Race ${race.raceNumber}`}</h3>{getRaceStatusBadge(race)}</div>
+                        <div className="flex items-center gap-3 mb-1"><h3 className="text-lg font-semibold text-white">Race {race.raceNumber}: {race.name || `Race ${race.raceNumber}`}</h3>{getRaceStatusBadge(status)}</div>
                         {race.sponsorName && <p className="text-gray-400 text-sm">Sponsored by {race.sponsorName}</p>}
                       </div>
                       {myBetOnRace && <div className="text-right"><p className="text-sm text-gray-400">Your Bet</p><p className="text-gold font-bold">{myBetOnRace.amount} credits</p></div>}
@@ -405,17 +427,19 @@ export default function PlayerEventPage() {
                         myHorseIds={myRaceHorseIds}
                       />
                     )}
-                    {(race.status === 'IN_PROGRESS' || race.status === 'COMPLETED') && (
+                    {(status === 'IN_PROGRESS' || status === 'COMPLETED') && (
                       <div className="mt-4">
                         <Button size="sm" variant="secondary" onClick={() => setWatchingRace(race)} leftIcon={<Play className="w-4 h-4" />}>
                           Watch Race
                         </Button>
                       </div>
                     )}
-                    {race.status === 'COMPLETED' && race.winningPosition && (
+                    {status === 'COMPLETED' && winner && (
                       <div className="border-t border-gray-700 pt-4 mt-4">
-                        <div className="flex items-center gap-2"><Trophy className="w-5 h-5 text-gold" /><span className="text-white font-semibold">Winner: Position {race.winningPosition}</span></div>
-                        {myBetOnRace && <div className={`mt-2 p-2 rounded-lg ${myBetOnRace.status === 'WON' ? 'bg-green-500/20' : 'bg-red-500/20'}`}>{myBetOnRace.status === 'WON' ? <p className="text-green-400">🎉 You won {myBetOnRace.potentialWinnings} credits!</p> : <p className="text-red-400">Better luck next time!</p>}</div>}
+                        <div className="flex items-center gap-2"><Trophy className="w-5 h-5 text-gold" /><span className="text-white font-semibold">Winner: {winner.name}</span></div>
+                        {raceBets.length > 0 && raceBets.every((b) => b.status === 'WON' || b.status === 'LOST') && (
+                          <div className={`mt-2 p-2 rounded-lg ${raceWinnings > 0 ? 'bg-green-500/20' : 'bg-red-500/20'}`}>{raceWinnings > 0 ? <p className="text-green-400">🎉 You won {raceWinnings.toLocaleString()} credits!</p> : <p className="text-red-400">Better luck next time!</p>}</div>
+                        )}
                       </div>
                     )}
                   </Card>

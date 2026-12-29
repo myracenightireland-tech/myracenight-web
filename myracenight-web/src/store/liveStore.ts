@@ -17,6 +17,8 @@ import { rankRows, applyLeaderboardUpdate as mergeLeaderboard } from '@/lib/live
 interface LiveState extends WalletState {
   leaderboard: LeaderboardRow[];
   raceStatuses: Record<string, string>;
+  /** Bumped on every bet:settled, so views know to refresh results. */
+  settledCount: number;
   connected: boolean;
   usingFallback: boolean;
 
@@ -32,6 +34,7 @@ interface LiveState extends WalletState {
 
   // Race status + connection
   setRaceStatus: (raceId: string, status: string) => void;
+  setRaceStatuses: (statuses: Record<string, string>) => void;
   setConnected: (connected: boolean) => void;
   setUsingFallback: (usingFallback: boolean) => void;
 
@@ -46,13 +49,18 @@ export const useLiveStore = create<LiveState>((set) => ({
   ...initialWalletState,
   leaderboard: [],
   raceStatuses: {},
+  settledCount: 0,
   connected: false,
   usingFallback: false,
 
   setBalance: (balance) => set((s) => walletSetBalance(walletSlice(s), balance)),
   applyWalletUpdate: (payload) => set((s) => walletApply(walletSlice(s), payload)),
   markSettling: (betIds) => set((s) => walletMarkSettling(walletSlice(s), betIds)),
-  settleBet: (payload) => set((s) => walletSettleBet(walletSlice(s), payload)),
+  settleBet: (payload) =>
+    set((s) => ({
+      ...walletSettleBet(walletSlice(s), payload),
+      settledCount: s.settledCount + 1,
+    })),
 
   setLeaderboard: (rows) => set({ leaderboard: rankRows(rows) }),
   applyLeaderboardUpdate: (update) =>
@@ -60,6 +68,13 @@ export const useLiveStore = create<LiveState>((set) => ({
 
   setRaceStatus: (raceId, status) =>
     set((s) => ({ raceStatuses: { ...s.raceStatuses, [raceId]: status } })),
+  // Keeps the same object when nothing changed, so polling causes no re-render.
+  setRaceStatuses: (statuses) =>
+    set((s) =>
+      Object.entries(statuses).every(([id, status]) => s.raceStatuses[id] === status)
+        ? s
+        : { raceStatuses: { ...s.raceStatuses, ...statuses } },
+    ),
   setConnected: (connected) => set({ connected }),
   setUsingFallback: (usingFallback) => set({ usingFallback }),
 
@@ -68,6 +83,7 @@ export const useLiveStore = create<LiveState>((set) => ({
       ...initialWalletState,
       leaderboard: [],
       raceStatuses: {},
+      settledCount: 0,
       connected: false,
       usingFallback: false,
     }),

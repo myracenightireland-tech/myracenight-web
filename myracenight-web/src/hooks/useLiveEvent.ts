@@ -66,8 +66,21 @@ export function useLiveEvent({
         /* keep existing leaderboard */
       }
     };
+    // Phones sleep during a race, so status changes get missed: re-read them too.
+    const reconcileRaces = async () => {
+      try {
+        const races = await api.getEventRaces(eventId);
+        if (!cancelled && Array.isArray(races)) {
+          store
+            .getState()
+            .setRaceStatuses(Object.fromEntries(races.map((r) => [r.id, r.status])));
+        }
+      } catch {
+        /* keep the last known statuses */
+      }
+    };
     const reconcileAll = async () => {
-      await Promise.all([reconcileWallet(), reconcileLeaderboard()]);
+      await Promise.all([reconcileWallet(), reconcileLeaderboard(), reconcileRaces()]);
     };
 
     // --- Poll fallback (used only while the socket is down) ---
@@ -98,10 +111,15 @@ export function useLiveEvent({
       store.getState().applyWalletUpdate(payload);
     };
 
-    const onLeaderboardUpdate = (payload: any) => {
+    const onLeaderboardUpdate = () => {
       if (cancelled) return;
-      const rows = payload?.leaderboard ?? payload?.rows ?? payload;
-      store.getState().applyLeaderboardUpdate(rows);
+      // The push carries no player names, so treat it as "something changed"
+      // and re-read the named leaderboard.
+      void reconcileLeaderboard();
+    };
+
+    const onVisible = () => {
+      if (!cancelled && document.visibilityState === 'visible') void reconcileAll();
     };
 
     const onRaceStatus = (payload: any) => {
@@ -122,6 +140,7 @@ export function useLiveEvent({
       store.getState().settleBet(payload);
     };
 
+    document.addEventListener('visibilitychange', onVisible);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('wallet:update', onWalletUpdate);
@@ -151,6 +170,7 @@ export function useLiveEvent({
       cancelled = true;
       clearTimeout(fallbackTimer);
       poller.stop();
+      document.removeEventListener('visibilitychange', onVisible);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('wallet:update', onWalletUpdate);

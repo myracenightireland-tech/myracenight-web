@@ -166,6 +166,9 @@ export default function HostModePage() {
       // Winner is auto-detected from finalPosition in metadata
       await api.completeRace(currentRace.id);
       await loadData();
+      // loadData jumps to the next unfinished race; stay here to show the
+      // result until the host presses Next Race.
+      setCurrentRaceIndex(currentRaceIndex);
     } catch (err: any) {
       setError(err.message || 'Failed to complete race');
     } finally {
