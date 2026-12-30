@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Play, Pause, Flag, Trophy, Phone, BarChart3, QrCode,
   ChevronLeft, ChevronRight, Volume2, VolumeX, AlertCircle,
   Users, Clock, X, CheckCircle, Settings, RotateCcw, Sparkles,
-  ListOrdered, Ticket
+  ListOrdered, Ticket, Clapperboard
 } from 'lucide-react';
 import { Card, Button, Badge, Spinner } from '@/components/ui';
 import RacePlayer from '@/components/race/RacePlayer';
@@ -15,6 +15,9 @@ import Racecard from '@/components/racecard/Racecard';
 import FieldStrip from '@/components/racecard/FieldStrip';
 import { api } from '@/lib/api';
 import GuestList from '@/components/host/GuestList';
+import PresenterShow from '@/components/host/PresenterShow';
+import AwardsPicker from '@/components/host/AwardsPicker';
+import { PresenterSegment, SegmentRequest } from '@/lib/presenter';
 import RaceResultsPanel from '@/components/results/RaceResultsPanel';
 import BetSlipHistory from '@/components/bets/BetSlipHistory';
 import { useAuth } from '@/lib/auth';
@@ -36,6 +39,9 @@ export default function HostModePage() {
   // Between races: winners first, then the updated standings, then next race.
   const [showStandings, setShowStandings] = useState(false);
   const [showGuests, setShowGuests] = useState(false);
+  const [presenter, setPresenter] = useState<SegmentRequest | null>(null);
+  const [showAwards, setShowAwards] = useState(false);
+  const presenterCache = useRef(new Map<string, Promise<PresenterSegment>>());
   const [showResults, setShowResults] = useState(false);
   const [showAllBets, setShowAllBets] = useState(false);
   const [showQRScanner, setShowQRScanner] = useState(false);
@@ -128,6 +134,60 @@ export default function HostModePage() {
   useEffect(() => {
     setShowStandings(false);
   }, [currentRaceIndex]);
+
+  const loadPresenter = (req: SegmentRequest): Promise<PresenterSegment> => {
+    if (!currentEvent) return Promise.reject(new Error('No event selected'));
+    const key = `${currentEvent.id}:${req.type}:${req.raceId || ''}`;
+    // The awards depend on the final leaderboard, so always ask afresh.
+    const cached = req.type === 'CLOSE' ? undefined : presenterCache.current.get(key);
+    if (cached) return cached;
+    const job = api.getPresenterSegment(currentEvent.id, req);
+    presenterCache.current.set(key, job);
+    job.then(
+      (segment) => { if (!segment.voiced) presenterCache.current.delete(key); },
+      () => presenterCache.current.delete(key),
+    );
+    return job;
+  };
+
+  // Get the wrap up voiced while the race is still running, so there is no wait.
+  useEffect(() => {
+    if (currentRace?.status === 'IN_PROGRESS') {
+      loadPresenter({ type: 'WRAP_UP', raceId: currentRace.id }).catch(() => {});
+    }
+  }, [currentRace?.id, currentRace?.status]);
+
+  const allRacesRun = races.length > 0 && races.every(r => r.status === 'COMPLETED');
+
+  const presenterScreens = (
+    <>
+      {presenter && currentEvent && (
+        <PresenterShow
+          key={`${presenter.type}:${presenter.raceId || ''}`}
+          type={presenter.type}
+          load={() => loadPresenter(presenter)}
+          videoUrl={
+            presenter.type === 'CLOSE'
+              ? races[races.length - 1]?.videoUrl
+              : (races.find(r => r.id === presenter.raceId) || races[0])?.videoUrl
+          }
+          horses={horses}
+          muted={!audioEnabled}
+          onClose={() => setPresenter(null)}
+        />
+      )}
+      {showAwards && (
+        <AwardsPicker
+          horses={horses}
+          onClose={() => setShowAwards(false)}
+          onPlay={(picks) => {
+            setShowAwards(false);
+            setPresenter({ type: 'CLOSE', ...picks });
+          }}
+        />
+      )}
+    </>
+  );
 
   const handleShowLeaderboard = async () => {
     setShowLeaderboard(true);
@@ -405,6 +465,7 @@ export default function HostModePage() {
 
     return (
       <div className="min-h-screen bg-night flex items-center justify-center p-8">
+        {presenterScreens}
         <Card className="max-w-2xl text-center py-12 px-8">
           <div className="w-24 h-24 bg-gold/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <Play className="w-12 h-12 text-gold" />
@@ -514,6 +575,15 @@ export default function HostModePage() {
               🔴 Go Live Now
             </Button>
           </div>
+
+          <Button
+            variant="ghost"
+            className="mt-4"
+            onClick={() => setPresenter({ type: 'INTRO' })}
+            leftIcon={<Clapperboard className="w-4 h-4" />}
+          >
+            Preview Opening
+          </Button>
 
           {/* Warning if no commentary */}
           {!hasAllCommentary && (
@@ -756,6 +826,16 @@ export default function HostModePage() {
                   className="min-w-[200px]"
                 >
                   Next Race
+                </Button>
+              )}
+              {currentRaceIndex === races.length - 1 && allRacesRun && (
+                <Button
+                  size="lg"
+                  onClick={() => setShowAwards(true)}
+                  leftIcon={<Clapperboard className="w-5 h-5" />}
+                  className="min-w-[200px]"
+                >
+                  Awards
                 </Button>
               )}
             </div>
@@ -1078,6 +1158,37 @@ export default function HostModePage() {
                 )}
               </div>
 
+              {/* Presenter segments: optional, never in the way of the race */}
+              <div className="flex justify-center gap-3 mt-4">
+                {currentRaceIndex === 0 && ['READY_TO_RACE', 'BETTING_OPEN'].includes(currentRace.status) && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setPresenter({ type: 'INTRO' })}
+                    leftIcon={<Clapperboard className="w-4 h-4" />}
+                  >
+                    Play Opening
+                  </Button>
+                )}
+                {['READY_TO_RACE', 'BETTING_OPEN'].includes(currentRace.status) && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setPresenter({ type: 'BUILD_UP', raceId: currentRace.id })}
+                    leftIcon={<Clapperboard className="w-4 h-4" />}
+                  >
+                    Play Build Up
+                  </Button>
+                )}
+                {currentRace.status === 'COMPLETED' && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setPresenter({ type: 'WRAP_UP', raceId: currentRace.id })}
+                    leftIcon={<Clapperboard className="w-4 h-4" />}
+                  >
+                    Play Wrap Up
+                  </Button>
+                )}
+              </div>
+
               {/* Quick Actions */}
               {currentRace.status === 'COMPLETED' && (
                 <div className="flex justify-center gap-3 mt-4">
@@ -1111,6 +1222,8 @@ export default function HostModePage() {
           </Card>
         )}
       </div>
+
+      {presenterScreens}
 
       {/* Race Results Modal (same data the attendee results tab shows) */}
       {showResults && currentEvent && (

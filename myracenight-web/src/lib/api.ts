@@ -1,3 +1,4 @@
+import { PresenterSegment, SegmentRequest } from '@/lib/presenter';
 import { AuthResponse, LoginCredentials, RegisterData, User, Club, Event, Horse, Race, Ticket, Bet, RaceResultView, BetSlipView } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://myracenight-backend-production.up.railway.app';
@@ -602,6 +603,14 @@ class ApiClient {
     return this.request<{ balance: number; initialized: boolean }>('/credits/initialize', {
       method: 'POST',
       body: JSON.stringify({ eventId }),
+    });
+  }
+
+  /** Write and voice one presenter segment for the big screen. */
+  async getPresenterSegment(eventId: string, body: SegmentRequest): Promise<PresenterSegment> {
+    return this.request<PresenterSegment>(`/presenter/event/${eventId}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
     });
   }
 
