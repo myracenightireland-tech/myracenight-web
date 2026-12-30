@@ -14,6 +14,7 @@ import RacePlayer from '@/components/race/RacePlayer';
 import Racecard from '@/components/racecard/Racecard';
 import FieldStrip from '@/components/racecard/FieldStrip';
 import { api } from '@/lib/api';
+import GuestList from '@/components/host/GuestList';
 import RaceResultsPanel from '@/components/results/RaceResultsPanel';
 import BetSlipHistory from '@/components/bets/BetSlipHistory';
 import { useAuth } from '@/lib/auth';
@@ -32,6 +33,9 @@ export default function HostModePage() {
   const [error, setError] = useState('');
   const [bettingTimer, setBettingTimer] = useState(0);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  // Between races: winners first, then the updated standings, then next race.
+  const [showStandings, setShowStandings] = useState(false);
+  const [showGuests, setShowGuests] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [showAllBets, setShowAllBets] = useState(false);
   const [showQRScanner, setShowQRScanner] = useState(false);
@@ -98,9 +102,9 @@ export default function HostModePage() {
   const currentRace = races[currentRaceIndex];
   const horsesInRace = horses.filter(h => h.raceId === currentRace?.id);
 
-  const loadLeaderboard = async () => {
+  const loadLeaderboard = async (quiet = false) => {
     if (!currentEvent) return;
-    setLeaderboardLoading(true);
+    if (!quiet) setLeaderboardLoading(true);
     try {
       const data = await api.getLeaderboard(currentEvent.id, 20);
       setLeaderboard(data);
@@ -110,6 +114,20 @@ export default function HostModePage() {
       setLeaderboardLoading(false);
     }
   };
+
+  // Payouts land a moment after the race ends, so keep the standings fresh
+  // while they are up on the big screen.
+  useEffect(() => {
+    if (!showStandings) return;
+    loadLeaderboard();
+    const interval = setInterval(() => loadLeaderboard(true), 3000);
+    return () => clearInterval(interval);
+  }, [showStandings, currentEvent?.id]);
+
+  // Moving to another race always starts on that race, not the standings.
+  useEffect(() => {
+    setShowStandings(false);
+  }, [currentRaceIndex]);
 
   const handleShowLeaderboard = async () => {
     setShowLeaderboard(true);
@@ -313,6 +331,44 @@ export default function HostModePage() {
     };
     return <Badge variant={config[status]?.variant || 'default'}>{config[status]?.label || status}</Badge>;
   };
+
+  const leaderboardRows = (
+    <div className="space-y-3">
+      {leaderboard.map((entry, index) => (
+        <div 
+          key={entry.userId}
+          className={`flex items-center justify-between p-4 rounded-lg ${
+            index === 0 ? 'bg-gold/20 border border-gold/30' :
+            index === 1 ? 'bg-gray-400/10 border border-gray-400/30' :
+            index === 2 ? 'bg-amber-700/10 border border-amber-700/30' :
+            'bg-night-lighter'
+          }`}
+        >
+          <div className="flex items-center gap-4">
+            <span className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
+              index === 0 ? 'bg-gold text-night' :
+              index === 1 ? 'bg-gray-400 text-night' :
+              index === 2 ? 'bg-amber-700 text-white' :
+              'bg-night text-gray-400'
+            }`}>
+              {entry.rank}
+            </span>
+            <div>
+              <p className="font-semibold">{entry.name}</p>
+              <p className="text-xs text-gray-500">
+                {entry.betsPlaced} bets • {entry.horsesOwned} horses
+              </p>
+            </div>
+          </div>
+          <span className={`text-xl font-bold ${
+            index === 0 ? 'text-gold' : 'text-white'
+          }`}>
+            {entry.balance.toLocaleString()}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 
   if (eventLoading || isLoading) {
     return (
@@ -520,6 +576,13 @@ export default function HostModePage() {
               <ListOrdered className="w-5 h-5" />
             </button>
             <button
+              onClick={() => setShowGuests(true)}
+              className="p-3 bg-night-lighter rounded-lg hover:bg-night-lighter/80 transition-colors"
+              title="Guests"
+            >
+              <Users className="w-5 h-5" />
+            </button>
+            <button
               onClick={() => setShowAllBets(true)}
               className="p-3 bg-night-lighter rounded-lg hover:bg-night-lighter/80 transition-colors"
               title="All Bet Slips"
@@ -653,8 +716,55 @@ export default function HostModePage() {
           </button>
         </div>
 
+        {/* Standings after a race: the screen between the result and the next race */}
+        {currentRace && showStandings && (
+          <div data-testid="standings-screen">
+          <Card className="max-w-4xl mx-auto">
+            <div className="text-center pb-6 border-b border-night-lighter">
+              <p className="text-gold uppercase tracking-widest text-sm mb-2">
+                After Race {currentRace.raceNumber} of {races.length}
+              </p>
+              <h2 className="text-3xl font-display font-bold">
+                {currentRaceIndex === races.length - 1 ? '🏆 Final Leaderboard' : 'Leaderboard'}
+              </h2>
+            </div>
+            <div className="py-8">
+              {leaderboardLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Spinner size="lg" />
+                </div>
+              ) : leaderboard.length === 0 ? (
+                <p className="text-center text-gray-400 py-8">No betting activity yet</p>
+              ) : (
+                leaderboardRows
+              )}
+            </div>
+            <div className="pt-6 border-t border-night-lighter flex justify-center gap-4">
+              <Button
+                size="lg"
+                variant="ghost"
+                onClick={() => setShowStandings(false)}
+                leftIcon={<ChevronLeft className="w-5 h-5" />}
+              >
+                Back to Result
+              </Button>
+              {currentRaceIndex < races.length - 1 && (
+                <Button
+                  size="lg"
+                  onClick={handleNextRace}
+                  rightIcon={<ChevronRight className="w-5 h-5" />}
+                  className="min-w-[200px]"
+                >
+                  Next Race
+                </Button>
+              )}
+            </div>
+          </Card>
+          </div>
+        )}
+
         {/* Current Race Card */}
-        {currentRace && (
+        {currentRace && !showStandings && (
           <Card className="max-w-4xl mx-auto">
             {/* Race Header */}
             <div className="text-center pb-6 border-b border-night-lighter">
@@ -843,6 +953,16 @@ export default function HostModePage() {
                           </p>
                         </div>
                       )}
+
+                      {/* Guests can own a faller now, so say what happened to it */}
+                      {horsesInRace.some(h => !h.finalPosition) && (
+                        <div className="pt-2 border-t border-night-lighter">
+                          <p className="text-xs text-gray-500 mb-2">Did not finish:</p>
+                          <p className="text-sm text-gray-400">
+                            {horsesInRace.filter(h => !h.finalPosition).map(h => h.name).join(', ')}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -936,11 +1056,11 @@ export default function HostModePage() {
                 {currentRace.status === 'COMPLETED' && currentRaceIndex < races.length - 1 && (
                   <Button
                     size="lg"
-                    onClick={handleNextRace}
-                    rightIcon={<ChevronRight className="w-5 h-5" />}
+                    onClick={() => setShowStandings(true)}
+                    leftIcon={<Trophy className="w-5 h-5" />}
                     className="min-w-[200px]"
                   >
-                    Next Race
+                    Show Leaderboard
                   </Button>
                 )}
 
@@ -949,7 +1069,7 @@ export default function HostModePage() {
                     <p className="text-2xl font-bold text-gold mb-4">🏆 All Races Complete! 🏆</p>
                     <Button
                       size="lg"
-                      onClick={handleShowLeaderboard}
+                      onClick={() => setShowStandings(true)}
                       leftIcon={<Trophy className="w-5 h-5" />}
                     >
                       Show Final Leaderboard
@@ -966,13 +1086,6 @@ export default function HostModePage() {
                     leftIcon={<Phone className="w-4 h-4" />}
                   >
                     Call Winner
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    leftIcon={<BarChart3 className="w-4 h-4" />}
-                    onClick={handleShowLeaderboard}
-                  >
-                    Leaderboard
                   </Button>
                 </div>
               )}
@@ -1016,6 +1129,28 @@ export default function HostModePage() {
             </div>
             <div className="p-6">
               <RaceResultsPanel eventId={currentEvent.id} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Guests Modal (no contact details: this can be on the big screen) */}
+      {showGuests && currentEvent && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+          <div className="bg-night-light rounded-xl max-w-2xl w-full max-h-[90vh] overflow-auto">
+            <div className="p-6 border-b border-night-lighter flex items-center justify-between">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Users className="w-6 h-6 text-gold" /> Guests
+              </h2>
+              <button
+                onClick={() => setShowGuests(false)}
+                className="p-2 hover:bg-white/10 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6">
+              <GuestList eventId={currentEvent.id} />
             </div>
           </div>
         </div>
@@ -1068,44 +1203,10 @@ export default function HostModePage() {
                   No betting activity yet
                 </p>
               ) : (
-                <div className="space-y-3">
-                  {leaderboard.map((entry, index) => (
-                    <div 
-                      key={entry.userId}
-                      className={`flex items-center justify-between p-4 rounded-lg ${
-                        index === 0 ? 'bg-gold/20 border border-gold/30' :
-                        index === 1 ? 'bg-gray-400/10 border border-gray-400/30' :
-                        index === 2 ? 'bg-amber-700/10 border border-amber-700/30' :
-                        'bg-night-lighter'
-                      }`}
-                    >
-                      <div className="flex items-center gap-4">
-                        <span className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-                          index === 0 ? 'bg-gold text-night' :
-                          index === 1 ? 'bg-gray-400 text-night' :
-                          index === 2 ? 'bg-amber-700 text-white' :
-                          'bg-night text-gray-400'
-                        }`}>
-                          {entry.rank}
-                        </span>
-                        <div>
-                          <p className="font-semibold">{entry.name}</p>
-                          <p className="text-xs text-gray-500">
-                            {entry.betsPlaced} bets • {entry.horsesOwned} horses
-                          </p>
-                        </div>
-                      </div>
-                      <span className={`text-xl font-bold ${
-                        index === 0 ? 'text-gold' : 'text-white'
-                      }`}>
-                        {entry.balance.toLocaleString()}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                leaderboardRows
               )}
               <button
-                onClick={loadLeaderboard}
+                onClick={() => loadLeaderboard()}
                 className="mt-4 w-full py-2 text-sm text-gray-400 hover:text-white transition flex items-center justify-center gap-2"
               >
                 <BarChart3 className="w-4 h-4" />

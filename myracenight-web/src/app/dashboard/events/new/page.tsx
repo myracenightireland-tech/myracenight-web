@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Calendar, MapPin, Users, Ticket, Trophy, Clock } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { Card, Button, Input, TextArea } from '@/components/ui';
+import RaceCountPicker from '@/components/events/RaceCountPicker';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
@@ -225,6 +226,11 @@ export default function NewEventPage() {
                   required
                 />
               </div>
+
+              <RaceCountPicker
+                value={formData.numberOfRaces}
+                onChange={(numberOfRaces) => setFormData(prev => ({ ...prev, numberOfRaces }))}
+              />
 
               <div className="p-4 bg-gold/10 border border-gold/20 rounded-lg">
                 <p className="text-sm">

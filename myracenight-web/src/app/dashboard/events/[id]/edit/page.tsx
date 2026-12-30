@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, Save, Calendar, MapPin, Users, Ticket, Trophy, Clock } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { Card, Button, Input, TextArea, Spinner } from '@/components/ui';
+import RaceCountPicker, { confirmRaceCountChange } from '@/components/events/RaceCountPicker';
 import { api } from '@/lib/api';
 import { Event } from '@/types';
 
@@ -57,9 +58,9 @@ export default function EditEventPage() {
           startTime: timeStr,
           venue: data.venue || '',
           address: data.address || '',
-          ticketPrice: data.ticketPrice || 20,
+          ticketPrice: data.ticketPrice ?? 20, // a free event must stay free
           maxAttendees: data.maxAttendees || 100,
-          numberOfRaces: 8,
+          numberOfRaces: data.numberOfRaces || 8,
           horseDeadline: horseDeadlineStr,
           contentFilterMode: data.contentFilterMode || 'MODERATE',
           welcomeDrinkIncluded: data.welcomeDrinkIncluded || false,
@@ -84,6 +85,7 @@ export default function EditEventPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (event && !confirmRaceCountChange(event.numberOfRaces, formData.numberOfRaces)) return;
     setIsSaving(true);
     setError('');
     setSuccess(false);
@@ -102,7 +104,11 @@ export default function EditEventPage() {
         ticketPrice: formData.ticketPrice,
         maxAttendees: formData.maxAttendees,
         numberOfRaces: formData.numberOfRaces,
-        horseDeadline: new Date(formData.horseDeadline).toISOString(),
+        // The form only has a date, so an unchanged day keeps its original time
+        horseDeadline:
+          event && new Date(event.horseDeadline).toISOString().startsWith(formData.horseDeadline)
+            ? event.horseDeadline
+            : new Date(formData.horseDeadline).toISOString(),
         contentFilterMode: formData.contentFilterMode,
         welcomeDrinkIncluded: formData.welcomeDrinkIncluded,
       });
@@ -292,6 +298,14 @@ export default function EditEventPage() {
                 value={formData.maxAttendees}
                 onChange={handleChange}
                 required
+              />
+            </div>
+
+            <div className="mt-6">
+              <RaceCountPicker
+                value={formData.numberOfRaces}
+                onChange={(numberOfRaces) => setFormData(prev => ({ ...prev, numberOfRaces }))}
+                disabled={!['DRAFT', 'PUBLISHED'].includes(event.status)}
               />
             </div>
 

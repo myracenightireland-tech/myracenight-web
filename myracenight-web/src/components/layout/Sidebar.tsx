@@ -20,6 +20,7 @@ import {
   Menu,
   X,
   Calendar,
+  Users,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
@@ -34,6 +35,7 @@ const navigation = [
   
   // Manage section
   { name: 'Horses', href: '/dashboard/horses', icon: Sparkles, section: 'MANAGE' },
+  { name: 'Guests', href: '/dashboard/guests', icon: Users, section: 'MANAGE' },
   
   // Race Night section
   { name: 'Host Mode', href: '/dashboard/host', icon: Gamepad2, section: 'RACE NIGHT' },

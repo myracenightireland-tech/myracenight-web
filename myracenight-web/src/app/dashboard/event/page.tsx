@@ -11,6 +11,7 @@ import {
 import { Header } from '@/components/layout/Header';
 import { Card, Button, Badge, Spinner, Input } from '@/components/ui';
 import { TestModeModal } from '@/components/TestModeModal';
+import RaceCountPicker, { confirmRaceCountChange } from '@/components/events/RaceCountPicker';
 import { api } from '@/lib/api';
 import { useCurrentEvent } from '@/lib/eventContext';
 import { EventStatus } from '@/types';
@@ -36,6 +37,7 @@ export default function EventDetailsPage() {
     ticketPrice: '',
     maxAttendees: '',
     maxHorsesPerPerson: '',
+    numberOfRaces: 8,
     horseDeadline: '',
     contentFilterMode: 'CLEAN',
     welcomeDrinkIncluded: false,
@@ -52,6 +54,7 @@ export default function EventDetailsPage() {
         ticketPrice: currentEvent.ticketPrice?.toString() || '',
         maxAttendees: currentEvent.maxAttendees?.toString() || '',
         maxHorsesPerPerson: currentEvent.maxHorsesPerPerson?.toString() || '',
+        numberOfRaces: currentEvent.numberOfRaces || 8,
         horseDeadline: currentEvent.horseDeadline ? new Date(currentEvent.horseDeadline).toISOString().slice(0, 16) : '',
         contentFilterMode: currentEvent.contentFilterMode || 'CLEAN',
         welcomeDrinkIncluded: currentEvent.welcomeDrinkIncluded || false,
@@ -107,6 +110,7 @@ export default function EventDetailsPage() {
 
   const handleSave = async () => {
     if (!currentEvent) return;
+    if (!confirmRaceCountChange(currentEvent.numberOfRaces, form.numberOfRaces)) return;
     setSaving(true);
     setError('');
     setSuccess('');
@@ -145,11 +149,13 @@ export default function EventDetailsPage() {
         ticketPrice: parseFloat(form.ticketPrice),
         maxAttendees: parseInt(form.maxAttendees),
         maxHorsesPerPerson: parseInt(form.maxHorsesPerPerson),
+        numberOfRaces: form.numberOfRaces,
         horseDeadline: form.horseDeadline ? new Date(form.horseDeadline).toISOString() : undefined,
         contentFilterMode: form.contentFilterMode,
         welcomeDrinkIncluded: form.welcomeDrinkIncluded,
       });
       setCurrentEvent(updated);
+      if (form.numberOfRaces !== currentEvent.numberOfRaces) await refreshEvent();
       setSuccess('Event saved successfully!');
       setTimeout(() => setSuccess(''), 3000);
     } catch (err: any) {
@@ -423,10 +429,12 @@ export default function EventDetailsPage() {
             <Card>
               <h2 className="text-lg font-semibold mb-6">Races & Horses</h2>
 
-              <p className="text-sm text-gray-500 mb-4">
-                Races and horses per race come from the official race card metadata.
-              </p>
-              <div className="grid grid-cols-3 gap-4">
+              <RaceCountPicker
+                value={form.numberOfRaces}
+                onChange={(numberOfRaces) => setForm({ ...form, numberOfRaces })}
+                disabled={!isEditable}
+              />
+              <div className="grid grid-cols-3 gap-4 mt-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-300 mb-2">
                     Max Horses per Person
