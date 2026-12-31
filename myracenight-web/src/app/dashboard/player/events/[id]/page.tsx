@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Calendar, MapPin, Trophy, Plus, ChevronRight, Lock, Clock, Play, CheckCircle, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Trophy, Plus, ChevronRight, Lock, Clock, Play, CheckCircle, Sparkles, AlertCircle, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import { Card, Button, Spinner, Badge } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
@@ -37,6 +37,8 @@ export default function PlayerEventPage() {
   const [watchingRace, setWatchingRace] = useState<Race | null>(null);
   const [activeTab, setActiveTab] = useState<'races' | 'results' | 'mybets'>('races');
   const [expandedMyHorseId, setExpandedMyHorseId] = useState<string | null>(null);
+  // Races the guest has opened or closed by hand; until they touch one, the next race to run is open.
+  const [raceOpen, setRaceOpen] = useState<Record<string, boolean>>({});
   const [topUpInfo, setTopUpInfo] = useState<{ available: boolean; hasUsed: boolean; topUpAmount: number; topUpPrice: number } | null>(null);
 
   // Live wallet balance (falls back to the last REST-loaded credits value).
@@ -370,21 +372,36 @@ export default function PlayerEventPage() {
             <div className="space-y-4">
               {races.map((race) => {
                 const raceHorses = horses.filter(h => h.raceId === race.id || h.raceNumber === race.raceNumber);
-                const myBetOnRace = myBets.find(b => b.raceId === race.id);
                 const status = liveRaceStatus(race);
                 const raceBets = myBets.filter((b) => b.raceId === race.id);
                 const raceWinnings = Object.values(payoutsForRace(race.id)).reduce((sum, n) => sum + n, 0);
                 const winner = raceHorses.find((h) => h.finalPosition === 1);
                 const myRaceHorseIds = raceHorses.filter(h => h.userId === user?.id).map(h => h.id);
+                const myRaceHorses = raceHorses.filter(h => h.userId === user?.id);
+                const staked = raceBets.reduce((sum, b) => sum + b.amount, 0);
+                const upNext = races.find((r) => liveRaceStatus(r) !== 'COMPLETED');
+                const open = status === 'IN_PROGRESS' || (raceOpen[race.id] ?? upNext?.id === race.id);
                 return (
                   <Card key={race.id} className={canBetOnRace(race) ? 'border-green-500/30' : ''}>
-                    <div className="flex items-start justify-between mb-4">
-                      <div>
-                        <div className="flex items-center gap-3 mb-1"><h3 className="text-lg font-semibold text-white">Race {race.raceNumber}: {race.name || `Race ${race.raceNumber}`}</h3>{getRaceStatusBadge(status)}</div>
-                        {race.sponsorName && <p className="text-gray-400 text-sm">Sponsored by {race.sponsorName}</p>}
-                      </div>
-                      {myBetOnRace && <div className="text-right"><p className="text-sm text-gray-400">Your Bet</p><p className="text-gold font-bold">{myBetOnRace.amount} credits</p></div>}
-                    </div>
+                    <button
+                      type="button"
+                      data-testid="race-toggle"
+                      aria-expanded={open}
+                      onClick={() => setRaceOpen((current) => ({ ...current, [race.id]: !open }))}
+                      className={`w-full flex items-start justify-between gap-3 text-left ${open ? 'mb-4' : ''}`}
+                    >
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1"><span className="text-lg font-semibold text-white">Race {race.raceNumber}: {race.name || `Race ${race.raceNumber}`}</span>{getRaceStatusBadge(status)}</span>
+                        <span className="block text-gray-400 text-sm">
+                          {raceHorses.length} runners{race.sponsorName ? ` · Sponsored by ${race.sponsorName}` : ''}
+                        </span>
+                        {myRaceHorses.length > 0 && <span className="block text-gold text-sm">Your horse: {myRaceHorses.map((h) => h.name).join(', ')}</span>}
+                        {staked > 0 && <span className="block text-sm text-gray-300">Your credits on this race: <span className="text-gold font-bold">{staked.toLocaleString()}</span></span>}
+                      </span>
+                      {open ? <ChevronUp className="w-5 h-5 text-gray-400 flex-shrink-0 mt-1" /> : <ChevronDown className="w-5 h-5 text-gray-400 flex-shrink-0 mt-1" />}
+                    </button>
+                    {open && (
+                    <>
                     {/* RACECARD — collapsed runner rows (silks + number); the
                         strip shows while the race runs, the post card after
                         settlement. During BETTING_OPEN the bet slip below
@@ -444,6 +461,8 @@ export default function PlayerEventPage() {
                           <div className={`mt-2 p-2 rounded-lg ${raceWinnings > 0 ? 'bg-green-500/20' : 'bg-red-500/20'}`}>{raceWinnings > 0 ? <p className="text-green-400">🎉 You won {raceWinnings.toLocaleString()} credits!</p> : <p className="text-red-400">Better luck next time!</p>}</div>
                         )}
                       </div>
+                    )}
+                    </>
                     )}
                   </Card>
                 );

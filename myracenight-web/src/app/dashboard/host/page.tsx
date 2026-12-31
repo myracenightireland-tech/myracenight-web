@@ -7,7 +7,7 @@ import {
   Play, Pause, Flag, Trophy, Phone, BarChart3, QrCode,
   ChevronLeft, ChevronRight, Volume2, VolumeX, AlertCircle,
   Users, Clock, X, CheckCircle, Settings, RotateCcw, Sparkles,
-  ListOrdered, Ticket, Clapperboard
+  ListOrdered, Ticket, Clapperboard, Tv
 } from 'lucide-react';
 import { Card, Button, Badge, Spinner } from '@/components/ui';
 import RacePlayer from '@/components/race/RacePlayer';
@@ -17,6 +17,8 @@ import { api } from '@/lib/api';
 import GuestList from '@/components/host/GuestList';
 import PresenterShow from '@/components/host/PresenterShow';
 import AwardsPicker from '@/components/host/AwardsPicker';
+import BigScreen from '@/components/host/BigScreen';
+import { racesToOpen } from '@/lib/bigScreen';
 import { PresenterSegment, SegmentRequest } from '@/lib/presenter';
 import RaceResultsPanel from '@/components/results/RaceResultsPanel';
 import BetSlipHistory from '@/components/bets/BetSlipHistory';
@@ -41,6 +43,7 @@ export default function HostModePage() {
   const [showGuests, setShowGuests] = useState(false);
   const [presenter, setPresenter] = useState<SegmentRequest | null>(null);
   const [showAwards, setShowAwards] = useState(false);
+  const [bigScreen, setBigScreen] = useState(false);
   const presenterCache = useRef(new Map<string, Promise<PresenterSegment>>());
   const [showResults, setShowResults] = useState(false);
   const [showAllBets, setShowAllBets] = useState(false);
@@ -167,6 +170,19 @@ export default function HostModePage() {
 
   const presenterScreens = (
     <>
+      {bigScreen && currentEvent && (
+        <BigScreen
+          event={currentEvent}
+          initialRaces={races}
+          initialHorses={horses}
+          loadPresenter={loadPresenter}
+          muted={!audioEnabled}
+          onExit={() => {
+            setBigScreen(false);
+            loadData();
+          }}
+        />
+      )}
       {presenter && currentEvent && (
         <PresenterShow
           key={`${presenter.type}:${presenter.raceId || ''}`}
@@ -272,17 +288,55 @@ export default function HostModePage() {
     }
   };
 
+  /**
+   * Betting opens on every race that is ready, all at once: guests can study
+   * the whole card and place credits on any race. Each race still pays out
+   * only when it has been run. Returns how many could not be opened.
+   */
+  const openAllBetting = async (list: Race[] = races) => {
+    let failed = 0;
+    for (const race of racesToOpen(list)) {
+      try {
+        await api.startBetting(race.id);
+      } catch {
+        failed++;
+      }
+    }
+    return failed;
+  };
+
+  const handleOpenAllBetting = async () => {
+    setProcessing(true);
+    setError('');
+    try {
+      const failed = await openAllBetting();
+      await loadData();
+      if (failed) setError(`Betting could not be opened on ${failed} race(s). Try again.`);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
   const handleGoLive = async () => {
     if (!currentEvent) return;
     setProcessing(true);
+    setError('');
     try {
       await api.updateEvent(currentEvent.id, { status: 'LIVE' });
+      const failed = await openAllBetting(await api.getEventRaces(currentEvent.id));
       await refreshEvent();
+      await loadData();
+      if (failed) setError(`You are live, but betting could not be opened on ${failed} race(s). Press Open Betting On All Races.`);
     } catch (err: any) {
       setError(err.message || 'Failed to go live');
     } finally {
       setProcessing(false);
     }
+  };
+
+  const enterBigScreen = () => {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    setBigScreen(true);
   };
 
   const handleEndEvent = async () => {
@@ -562,17 +616,9 @@ export default function HostModePage() {
               size="lg"
               variant={hasAllCommentary ? "primary" : "secondary"}
               className="flex-1"
-              onClick={async () => {
-                if (!confirm('Going live will start the event for all attendees. Are you sure?')) return;
-                setProcessing(true);
-                try {
-                  await api.updateEvent(currentEvent.id, { status: 'LIVE' });
-                  await refreshEvent();
-                } catch (err: any) {
-                  setError(err.message || 'Failed to go live');
-                } finally {
-                  setProcessing(false);
-                }
+              onClick={() => {
+                if (!confirm('Going live starts the event and opens betting on every race for all attendees. Are you sure?')) return;
+                handleGoLive();
               }}
               isLoading={processing}
               disabled={!hasAllCommentary}
@@ -630,6 +676,14 @@ export default function HostModePage() {
           </div>
           
           <div className="flex items-center gap-3">
+            <Button onClick={enterBigScreen} leftIcon={<Tv className="w-5 h-5" />}>
+              Big Screen
+            </Button>
+            {racesToOpen(races).length > 0 && (
+              <Button variant="secondary" onClick={handleOpenAllBetting} isLoading={processing}>
+                Open Betting On All Races
+              </Button>
+            )}
             <button
               onClick={() => setShowQRScanner(true)}
               className="p-3 bg-night-lighter rounded-lg hover:bg-night-lighter/80 transition-colors"

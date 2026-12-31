@@ -8,9 +8,11 @@ interface RacePlayerProps {
   race: any;
   onFinish?: () => void;
   isTestMode?: boolean;
+  /** Fills its container, starts by itself and shows no controls: for the venue telly. */
+  bigScreen?: boolean;
 }
 
-export default function RacePlayer({ race, onFinish, isTestMode = false }: RacePlayerProps) {
+export default function RacePlayer({ race, onFinish, isTestMode = false, bigScreen = false }: RacePlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const backgroundAudioRef = useRef<HTMLAudioElement>(null);
@@ -94,6 +96,12 @@ export default function RacePlayer({ race, onFinish, isTestMode = false }: RaceP
     };
   }, [hasCommentary, hasBackgroundAudio, onFinish]);
 
+  // On the big screen the race starts by itself. If the browser refuses, the
+  // play button stays up and one click starts it.
+  useEffect(() => {
+    if (bigScreen) videoRef.current?.play().catch(() => {});
+  }, [bigScreen, race.id]);
+
   // Set background audio volume on mount
   useEffect(() => {
     const backgroundAudio = backgroundAudioRef.current;
@@ -135,7 +143,7 @@ export default function RacePlayer({ race, onFinish, isTestMode = false }: RaceP
   };
 
   return (
-    <div className="relative w-full aspect-video bg-black rounded-lg overflow-hidden">
+    <div className={`relative w-full bg-black overflow-hidden ${bigScreen ? 'h-full' : 'aspect-video rounded-lg'}`}>
       {/* Video Element */}
       <video
         ref={videoRef}
@@ -164,7 +172,7 @@ export default function RacePlayer({ race, onFinish, isTestMode = false }: RaceP
       )}
 
       {/* Test Mode Badge - PROMINENT */}
-      {isTestMode && (
+      {isTestMode && !bigScreen && (
         <div className="absolute top-4 left-4 bg-blue-500 text-white px-6 py-3 rounded-lg text-lg font-bold shadow-lg border-2 border-blue-300 animate-pulse flex items-center gap-2">
           <span className="text-2xl">🧪</span>
           TEST MODE
@@ -172,7 +180,7 @@ export default function RacePlayer({ race, onFinish, isTestMode = false }: RaceP
       )}
 
       {/* Custom Commentary Badge */}
-      {hasCommentary && (
+      {hasCommentary && !bigScreen && (
         <div className="absolute top-4 right-4 bg-gold/90 text-night px-3 py-1 rounded-full text-sm font-bold flex items-center gap-2">
           <Volume2 className="w-4 h-4" />
           Custom Commentary
@@ -180,6 +188,7 @@ export default function RacePlayer({ race, onFinish, isTestMode = false }: RaceP
       )}
 
       {/* Simple Controls Overlay */}
+      <div className={bigScreen ? 'hidden' : undefined}>
       <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4">
         <div className="flex items-center gap-4">
           {/* Play/Pause Button */}
@@ -216,6 +225,8 @@ export default function RacePlayer({ race, onFinish, isTestMode = false }: RaceP
             )}
           </div>
         </div>
+      </div>
+
       </div>
 
       {/* Play Button Overlay (when not playing) */}
