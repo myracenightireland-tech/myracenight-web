@@ -221,8 +221,10 @@ export default function HostModePage() {
     setProcessing(true);
     setError('');
     try {
-      await api.startBetting(currentRace.id);
+      // Betting never opens on one race alone: opening it opens every race that is ready.
+      const failed = await openAllBetting(await api.getEventRaces(currentRace.eventId));
       await loadData();
+      if (failed) setError(`Betting could not be opened on ${failed} race(s). Try again.`);
     } catch (err: any) {
       setError(err.message || 'Failed to open betting');
     } finally {
