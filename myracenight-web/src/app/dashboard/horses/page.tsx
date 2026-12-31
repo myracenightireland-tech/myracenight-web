@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { 
+  Pencil,
   Check, X, AlertCircle, Eye, Flag, ChevronDown,
   Sparkles, Users, CheckCircle, MessageSquare, Download,
   History, Calendar
 } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
+import EditHorse from '@/components/host/EditHorse';
 import { Card, Button, Badge, EmptyState, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useCurrentEvent } from '@/lib/eventContext';
@@ -44,6 +46,7 @@ export default function HorsesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStatus, setSelectedStatus] = useState<TabType>('PENDING');
   const [selectedHorse, setSelectedHorse] = useState<Horse | null>(null);
+  const [editingHorse, setEditingHorse] = useState<Horse | null>(null);
   const [rejectNotes, setRejectNotes] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -241,6 +244,11 @@ export default function HorsesPage() {
     } finally {
       setProcessing(false);
     }
+  };
+
+  const openEdit = (horse: Horse) => {
+    setSelectedHorse(null);
+    setEditingHorse(horse);
   };
 
   const handleStatusChange = (horse: Horse, status: HorseApprovalStatus) => {
@@ -636,6 +644,15 @@ export default function HorsesPage() {
                     </div>
 
                     <div className="flex items-center gap-2 ml-4 flex-shrink-0">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openEdit(horse)}
+                        leftIcon={<Pencil className="w-4 h-4" />}
+                      >
+                        Edit
+                      </Button>
+
                       {/* Quick Actions */}
                       {horse.approvalStatus === 'PENDING' && (
                         <Button
@@ -750,6 +767,16 @@ export default function HorsesPage() {
           </>
         )}
 
+        {editingHorse && (
+          <EditHorse
+            key={editingHorse.id}
+            horse={editingHorse}
+            hasCommentary={Boolean(races.find(r => r.id === editingHorse.raceId)?.commentaryAudioUrl)}
+            onSaved={loadData}
+            onClose={() => setEditingHorse(null)}
+          />
+        )}
+
         {selectedHorse && !showRejectModal && !showAssignModal && (
           <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
             <div className="bg-night-light rounded-xl max-w-2xl w-full max-h-[90vh] overflow-auto">
@@ -836,6 +863,9 @@ export default function HorsesPage() {
                     Assign to Race
                   </Button>
                 )}
+                <Button variant="secondary" onClick={() => openEdit(selectedHorse)} leftIcon={<Pencil className="w-4 h-4" />}>
+                  Edit
+                </Button>
                 <Button variant="ghost" onClick={() => setSelectedHorse(null)}>
                   Close
                 </Button>

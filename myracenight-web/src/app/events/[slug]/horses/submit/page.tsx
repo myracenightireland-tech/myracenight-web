@@ -259,6 +259,8 @@ export default function SubmitHorsePage() {
                         value={formData.name}
                         onChange={handleChange}
                         required
+                        maxLength={30}
+                        helperText="Up to 30 characters, in English letters (fadas are grand)"
                       />
                     </div>
                     <Button 
@@ -335,7 +337,8 @@ export default function SubmitHorsePage() {
                   value={formData.jockeyName}
                   onChange={handleChange}
                   disabled={useSameJockey}
-                  helperText="Give your jockey a fun name!"
+                  maxLength={30}
+                  helperText="Give your jockey a fun name! Up to 30 characters"
                 />
 
                 <TextArea

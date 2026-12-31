@@ -276,7 +276,9 @@ export default function RacesSponsorsPage() {
         autoFill: true,
         totalPositions: 11,
         uploadToCloudflare: true,
+        forceRegenerate: Boolean(commentaryStatus[raceId]?.hasCommentary),
       });
+      if (result.success === false) throw new Error(result.message || 'Commentary could not be generated');
       
       // Reload data to get updated horse list (including auto-generated)
       await loadData();

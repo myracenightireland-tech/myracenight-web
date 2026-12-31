@@ -35,7 +35,7 @@ export function ConfirmCommentaryModal({
 
   return (
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-      <div className="bg-night-light rounded-xl max-w-md w-full">
+      <div className="bg-night-light rounded-xl max-w-md w-full max-h-[90vh] overflow-auto">
         {/* Header */}
         <div className="p-6 border-b border-night-lighter flex items-center justify-between">
           <div className="flex items-center gap-3">

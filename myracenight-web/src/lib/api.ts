@@ -370,6 +370,14 @@ class ApiClient {
     });
   }
 
+  /** Organiser edit; send only the fields that changed. */
+  async editHorse(id: string, changes: Partial<Horse>): Promise<Horse> {
+    return this.request<Horse>(`/horses/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(changes),
+    });
+  }
+
   async approveHorse(id: string): Promise<Horse> {
     return this.request<Horse>(`/horses/${id}/approve`, { method: 'PATCH' });
   }
@@ -673,6 +681,8 @@ class ApiClient {
       autoFill?: boolean;
       totalPositions?: number;
       uploadToCloudflare?: boolean;
+      /** Replace commentary the race already has. */
+      forceRegenerate?: boolean;
     }
   ): Promise<any> {
     return this.request(`/commentary/generate-single/${raceId}`, {
