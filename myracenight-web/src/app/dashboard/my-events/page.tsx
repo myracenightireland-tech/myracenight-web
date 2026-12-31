@@ -47,7 +47,7 @@ interface AttendingEvent {
 
 export default function MyEventsPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { selectEvent } = useCurrentEvent();
   const [hostingEvents, setHostingEvents] = useState<HostedEvent[]>([]);
   const [attendingEvents, setAttendingEvents] = useState<AttendingEvent[]>([]);
@@ -109,7 +109,7 @@ export default function MyEventsPage() {
   return (
     <div className="min-h-screen bg-night">
       <Header
-        title={`Welcome back, ${user?.firstName}! 👋`}
+        title={user?.firstName ? `Welcome back, ${user.firstName}! 👋` : 'Welcome back! 👋'}
         subtitle="Your race nights — host your own or join one you're attending"
       />
 
@@ -278,6 +278,13 @@ export default function MyEventsPage() {
             </div>
           )}
         </section>
+
+        {/* Guests have no side menu, so sign out lives here too */}
+        <div className="text-center">
+          <Button variant="ghost" onClick={async () => { await logout(); router.push('/auth/login'); }}>
+            Sign Out
+          </Button>
+        </div>
       </div>
     </div>
   );

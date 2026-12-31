@@ -39,13 +39,7 @@ export default function ChangePasswordPage() {
     }
   }, [isAuthenticated, router]);
 
-  const redirectByRole = () => {
-    if (user?.role === 'HOST' || user?.role === 'SUPER_ADMIN') {
-      router.push('/dashboard');
-    } else {
-      router.push('/dashboard/player');
-    }
-  };
+  const redirectByRole = () => router.push('/dashboard/my-events');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

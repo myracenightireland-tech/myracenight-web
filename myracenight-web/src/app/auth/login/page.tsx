@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, ArrowRight, Phone, Mail } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
 import { Button, Input, Spinner } from '@/components/ui';
 
 function LoginForm() {
@@ -43,14 +42,8 @@ function LoginForm() {
       if (redirectTo) {
         router.push(redirectTo);
       } else {
-        // Redirect based on user role
-        if (result?.user?.role === 'HOST' || result?.user?.role === 'SUPER_ADMIN') {
-          router.push('/dashboard');
-        } else {
-          // Organisers sign up as players too, so check whether they own an event
-          const hosted = await api.getMyHostedEvents().catch(() => []);
-          router.push(hosted.length > 0 ? '/dashboard' : '/dashboard/player');
-        }
+        // Everyone lands on My Events: the ones they host and the ones they attend
+        router.push('/dashboard/my-events');
       }
     } catch (err: any) {
       setError(err.message || 'Failed to login. Please try again.');

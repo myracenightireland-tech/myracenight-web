@@ -221,7 +221,7 @@ describe('outcomes', () => {
     await userEvent.type(confirmPassword, 'new-password');
     submitForm(container);
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/dashboard/player'));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/dashboard/my-events'));
   });
 
   it('surfaces a backend error and does not redirect', async () => {

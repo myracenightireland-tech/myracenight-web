@@ -103,7 +103,8 @@ export const useAuth = create<AuthState>()(
         api.setToken(response.accessToken);
         
         set({
-          user: response.user,
+          // A token refresh sends no user back; keep the one we have
+          user: response.user ?? get().user,
           accessToken: response.accessToken,
           refreshToken: response.refreshToken,
           isAuthenticated: true,
