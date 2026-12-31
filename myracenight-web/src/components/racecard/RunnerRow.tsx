@@ -96,9 +96,8 @@ export default function RunnerRow({
         </span>
         <span className="flex-1 min-w-0">
           <span className="block text-white font-semibold truncate">{name}</span>
-          <span className="block text-xs text-gray-400 truncate">
-            O: {runner.ownerName || 'TBC'} · J: {runner.jockeyName || 'TBC'}
-          </span>
+          <span className="block text-xs text-gray-400 break-words">O: {runner.ownerName || 'TBC'}</span>
+          <span className="block text-xs text-gray-400 break-words">J: {runner.jockeyName || 'TBC'}</span>
         </span>
 
         {/* Right slot */}

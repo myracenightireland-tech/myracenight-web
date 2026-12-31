@@ -349,7 +349,10 @@ export default function PlayerEventPage() {
                   </div>
                   <div className="flex flex-col items-end gap-1 pt-2">
                     <Badge className={horse.approvalStatus === 'APPROVED' ? 'bg-green-500' : horse.approvalStatus === 'PENDING' ? 'bg-yellow-500' : horse.approvalStatus === 'FLAGGED' ? 'bg-orange-500' : 'bg-red-500'}>{horse.approvalStatus}</Badge>
-                    <span className="text-gray-500 text-xs whitespace-nowrap">{horse.raceNumber ? `Race ${horse.raceNumber}` : 'Race TBD'}</span>
+                    <span className="text-gray-500 text-xs whitespace-nowrap">{(() => {
+                      const number = races.find((r) => r.id === horse.raceId)?.raceNumber || horse.raceNumber;
+                      return number ? `Race ${number}` : 'Race TBD';
+                    })()}</span>
                   </div>
                 </div>
               ))}
