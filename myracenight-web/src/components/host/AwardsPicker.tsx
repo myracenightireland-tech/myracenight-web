@@ -52,7 +52,7 @@ export default function AwardsPicker({ horses, onPlay, onClose }: AwardsPickerPr
           {select('best-name', 'Best horse name', name, setName)}
           {select('best-backstory', 'Best backstory', story, setStory)}
           {storyHorse?.backstory && <p className="text-sm text-gray-400 break-words">{storyHorse.backstory}</p>}
-          <p className="text-sm text-gray-400">Top punter is taken from the final leaderboard.</p>
+          <p className="text-sm text-gray-400">Best trainer comes from the race results and top punter from the final leaderboard.</p>
           <Button
             size="lg"
             className="w-full"

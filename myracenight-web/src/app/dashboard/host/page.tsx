@@ -147,6 +147,12 @@ export default function HostModePage() {
       (segment) => { if (!segment.voiced) presenterCache.current.delete(key); },
       () => presenterCache.current.delete(key),
     );
+    // Once the night is live, have the next build up written and voiced in advance.
+    const next =
+      req.type === 'INTRO' ? races[0] : req.type === 'WRAP_UP' ? races[races.findIndex(r => r.id === req.raceId) + 1] : undefined;
+    if (next && currentEvent.status === 'LIVE') {
+      job.then(() => loadPresenter({ type: 'BUILD_UP', raceId: next.id })).catch(() => {});
+    }
     return job;
   };
 
