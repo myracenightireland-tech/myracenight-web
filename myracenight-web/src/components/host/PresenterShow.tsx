@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SkipForward, X } from 'lucide-react';
 import { Spinner } from '@/components/ui';
 import Silks from '@/components/silks/Silks';
-import { captionMs, footageWindow, PresenterSegment, SegmentType, watchdogMs } from '@/lib/presenter';
+import { captionMs, footageWindow, PresenterSegment, SegmentType, Speaker, watchdogMs } from '@/lib/presenter';
 import { Horse } from '@/types';
 
 interface PresenterShowProps {
@@ -16,11 +16,14 @@ interface PresenterShowProps {
   onClose: () => void;
 }
 
+const HOST_NAMES: Record<Speaker, string> = { CORNELIUS: 'Cornelius', MOSSIE: 'Mossie' };
+
 const CONFETTI = ['#D4AF37', '#F4D03F', '#1A7A4C', '#FFFFFF', '#C0392B'];
 
 /**
- * A presenter segment, full screen on the venue display: race footage behind,
- * one scene per spoken line, captions underneath. It always reaches the end by
+ * A presenter segment, full screen on the venue display: the two hosts on the
+ * left (race footage instead for a wrap up), one scene per spoken line, captions
+ * underneath. It always reaches the end by
  * itself, voice or no voice, and Escape or Close leaves it at any time.
  */
 export default function PresenterShow({ type, load, videoUrl, horses, muted, onClose }: PresenterShowProps) {
@@ -110,11 +113,21 @@ export default function PresenterShow({ type, load, videoUrl, horses, muted, onC
   const shown = (line?.horseIds || [])
     .map((id) => horses.find((h) => h.id === id))
     .filter((h): h is Horse => Boolean(h));
+  const hosts = type !== 'WRAP_UP';
   const party = line?.scene === 'winner' || line?.scene === 'award';
 
   return (
     <div data-testid="presenter-show" role="dialog" aria-label="Presenter" className="fixed inset-0 z-[60] bg-gradient-to-br from-racing-green via-night to-racing-green-dark overflow-hidden">
-      {videoUrl && (
+      {hosts && (
+        <div className="absolute inset-0 presenter-zoom">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/presenters/hosts.jpg" alt="" className="w-full h-full object-cover object-left" />
+          {/* Dims whichever host is not talking. */}
+          <div className={`absolute inset-0 presenter-dim-left transition-opacity duration-500 ${line?.speaker === 'MOSSIE' ? 'opacity-100' : 'opacity-0'}`} />
+          <div className={`absolute inset-0 presenter-dim-right transition-opacity duration-500 ${line?.speaker === 'CORNELIUS' ? 'opacity-100' : 'opacity-0'}`} />
+        </div>
+      )}
+      {!hosts && videoUrl && (
         <video
           ref={videoRef}
           src={videoUrl}
@@ -127,7 +140,9 @@ export default function PresenterShow({ type, load, videoUrl, horses, muted, onC
           className="absolute inset-0 w-full h-full object-cover opacity-50"
         />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-night/90 via-night/40 to-night/70" />
+      <div
+        className={`absolute inset-0 ${hosts ? 'bg-gradient-to-l from-night/80 via-night/30 to-transparent' : 'bg-gradient-to-t from-night/90 via-night/40 to-night/70'}`}
+      />
       <audio ref={audioRef} muted={muted} />
 
       {party && (
@@ -173,34 +188,50 @@ export default function PresenterShow({ type, load, videoUrl, horses, muted, onC
       )}
 
       {line && (
-        <div key={index} className="relative h-full flex flex-col items-center text-center px-10 pt-24 pb-10">
-          <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center presenter-in">
-            {shown.length === 1 && <Silks spec={shown[0].silksSpec} size={party ? 230 : 190} className="mb-6" />}
-            <h1 className="font-display font-bold text-gold leading-tight pb-2 text-5xl xl:text-7xl max-w-6xl break-words line-clamp-3">
+        <div className="relative h-full flex flex-col items-center text-center px-10 pt-24 pb-10">
+          <div
+            key={`${line.scene}|${line.heading}`}
+            className={`flex-1 min-h-0 flex flex-col items-center justify-center presenter-in ${hosts ? 'w-[46%] self-end' : 'w-full'}`}
+          >
+            {shown.length === 1 && <Silks spec={shown[0].silksSpec} size={hosts ? 170 : party ? 230 : 190} className="mb-6" />}
+            <h1
+              className={`font-display font-bold text-gold leading-tight pb-2 max-w-full break-words line-clamp-3 ${hosts ? 'text-4xl xl:text-6xl' : 'text-5xl xl:text-7xl'}`}
+            >
               {line.heading}
             </h1>
             {line.sub && <p className="mt-4 text-2xl xl:text-3xl text-white max-w-5xl line-clamp-2">{line.sub}</p>}
             {shown.length > 1 && (
-              <div className="mt-10 flex flex-wrap justify-center gap-8">
+              <div className={`flex flex-wrap justify-center ${hosts ? 'mt-6 gap-x-4 gap-y-5' : 'mt-10 gap-8'}`}>
                 {shown.map((h) => (
-                  <div key={h.id} className="w-44">
-                    <Silks spec={h.silksSpec} size={110} className="mx-auto" />
-                    <p className="mt-3 text-xl font-bold line-clamp-2 break-words">{h.name}</p>
+                  <div key={h.id} className={hosts ? 'w-36' : 'w-44'}>
+                    <Silks spec={h.silksSpec} size={hosts ? 80 : 110} className="mx-auto" />
+                    <p className="mt-2 text-xl font-bold line-clamp-2 break-words">{h.name}</p>
                     <p className="text-gray-300 truncate">{h.ownerName}</p>
                   </div>
                 ))}
               </div>
             )}
           </div>
-          <p data-testid="presenter-caption" className="max-w-5xl text-xl xl:text-2xl text-white bg-night/80 rounded-lg px-6 py-4">
-            {line.text}
-          </p>
+          <div className="max-w-5xl text-xl xl:text-2xl text-white bg-night/80 rounded-lg px-6 py-4">
+            {line.speaker && <p className="font-display font-bold text-gold">{HOST_NAMES[line.speaker]}</p>}
+            <p data-testid="presenter-caption">{line.text}</p>
+          </div>
         </div>
       )}
 
       <style jsx>{`
         .presenter-in {
           animation: presenterIn 0.6s ease-out both;
+        }
+        .presenter-zoom {
+          transform-origin: 25% 45%;
+          animation: presenterZoom 40s ease-in-out infinite alternate;
+        }
+        .presenter-dim-left {
+          background: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 22%, transparent 31%);
+        }
+        .presenter-dim-right {
+          background: linear-gradient(90deg, transparent 23%, rgba(0, 0, 0, 0.5) 32%, rgba(0, 0, 0, 0.5) 48%, transparent 60%);
         }
         .presenter-confetti {
           position: absolute;
@@ -215,12 +246,16 @@ export default function PresenterShow({ type, load, videoUrl, horses, muted, onC
           from { opacity: 0; transform: translateY(24px) scale(0.97); }
           to { opacity: 1; transform: none; }
         }
+        @keyframes presenterZoom {
+          from { transform: scale(1); }
+          to { transform: scale(1.07); }
+        }
         @keyframes presenterFall {
           from { transform: translateY(-20px) rotate(0); }
           to { transform: translateY(105vh) rotate(540deg); }
         }
         @media (prefers-reduced-motion: reduce) {
-          .presenter-in { animation: none; }
+          .presenter-in, .presenter-zoom { animation: none; }
           .presenter-confetti { display: none; }
         }
       `}</style>

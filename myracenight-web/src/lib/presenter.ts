@@ -1,6 +1,8 @@
 export type SegmentType = 'INTRO' | 'BUILD_UP' | 'WRAP_UP' | 'CLOSE';
 export type SceneKind = 'title' | 'runners' | 'horse' | 'winner' | 'award';
 
+export type Speaker = 'CORNELIUS' | 'MOSSIE';
+
 export interface SegmentRequest {
   type: SegmentType;
   raceId?: string;
@@ -9,6 +11,7 @@ export interface SegmentRequest {
 }
 
 export interface PresenterLine {
+  speaker?: Speaker;
   text: string;
   scene: SceneKind;
   heading: string;
