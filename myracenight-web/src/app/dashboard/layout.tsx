@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
 import { EventProvider } from '@/lib/eventContext';
 import { Sidebar, MobileHeader } from '@/components/layout/Sidebar';
 import { PageLoading } from '@/components/ui';
@@ -18,6 +19,11 @@ export default function DashboardLayout({
   const { isAuthenticated, checkAuth, user } = useAuth();
   const [isChecking, setIsChecking] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Everyone signs up as a PLAYER, so owning an event is what makes a host.
+  // null = not known yet.
+  const [hostsEvents, setHostsEvents] = useState<boolean | null>(null);
+  const isPlayerRole = user?.role === 'PLAYER';
+  const onPlayerPages = pathname.startsWith('/dashboard/player');
 
   const closeMobileMenu = useCallback(() => {
     setMobileMenuOpen(false);
@@ -37,7 +43,19 @@ export default function DashboardLayout({
     verify();
   }, [isAuthenticated, checkAuth, router]);
 
-  if (isChecking) {
+  useEffect(() => {
+    if (isChecking || !isPlayerRole || onPlayerPages || hostsEvents) return;
+    let live = true;
+    api.getMyHostedEvents().then(
+      (events) => live && setHostsEvents(events.length > 0),
+      () => live && setHostsEvents(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [isChecking, isPlayerRole, onPlayerPages, hostsEvents, pathname]);
+
+  if (isChecking || (isPlayerRole && !onPlayerPages && hostsEvents === null)) {
     return (
       <div className="min-h-screen bg-night flex items-center justify-center">
         <PageLoading />
@@ -46,7 +64,7 @@ export default function DashboardLayout({
   }
 
   // Check if user is a player (not HOST or SUPER_ADMIN)
-  const isPlayer = user?.role === 'PLAYER';
+  const isPlayer = isPlayerRole && !hostsEvents;
   const isAtDashboardRoot = pathname === '/dashboard';
 
   // If player is at /dashboard root, show player dashboard (no sidebar)
@@ -62,6 +80,15 @@ export default function DashboardLayout({
         <div className="min-h-screen bg-night">
           {children}
         </div>
+      </EventProvider>
+    );
+  }
+
+  // A host's own guest pages keep the guest layout
+  if (isPlayerRole && onPlayerPages) {
+    return (
+      <EventProvider>
+        <div className="min-h-screen bg-night">{children}</div>
       </EventProvider>
     );
   }

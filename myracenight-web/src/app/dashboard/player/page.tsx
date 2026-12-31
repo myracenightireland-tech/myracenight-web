@@ -18,6 +18,7 @@ export default function PlayerDashboardPage() {
   const { user, isAuthenticated, logout } = useAuth();
   const [tickets, setTickets] = useState<TicketWithEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hostsEvents, setHostsEvents] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) { router.push('/auth/login'); return; }
@@ -32,6 +33,7 @@ export default function PlayerDashboardPage() {
       finally { setIsLoading(false); }
     };
     loadTickets();
+    api.getMyHostedEvents().then((events) => setHostsEvents(events.length > 0), () => {});
   }, [isAuthenticated, user, router]);
 
   const handleLogout = () => { logout(); router.push('/'); };
@@ -63,6 +65,11 @@ export default function PlayerDashboardPage() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-8">
+        {hostsEvents && (
+          <Link href="/dashboard" className="block mb-8">
+            <Button size="lg" className="w-full"><Trophy className="w-5 h-5 mr-2" />Go to Host Dashboard</Button>
+          </Link>
+        )}
         <div className="mb-8">
           <h2 className="text-2xl font-bold text-white mb-2">My Events</h2>
           <p className="text-gray-400">{tickets.length === 0 ? "You don't have any tickets yet. Browse events to get started!" : `You have tickets for ${tickets.length} event${tickets.length !== 1 ? 's' : ''}`}</p>

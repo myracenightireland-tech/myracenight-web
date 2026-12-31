@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
   Calendar,
@@ -28,19 +27,11 @@ import { api } from '@/lib/api';
 import { Race, Horse as HorseType } from '@/types';
 
 export default function DashboardPage() {
-  const router = useRouter();
-  const { user, isAuthenticated } = useAuth();
+  const { user } = useAuth();
   const { currentEvent, isLoading, refreshEvent } = useCurrentEvent();
   const [races, setRaces] = useState<Race[]>([]);
   const [horses, setHorses] = useState<HorseType[]>([]);
   const [loadingDetails, setLoadingDetails] = useState(false);
-
-  // Redirect players to player dashboard
-  useEffect(() => {
-    if (isAuthenticated && user?.role === 'PLAYER') {
-      router.push('/dashboard/player');
-    }
-  }, [isAuthenticated, user, router]);
 
   useEffect(() => {
     const loadEventDetails = async () => {
