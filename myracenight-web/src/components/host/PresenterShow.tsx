@@ -191,7 +191,7 @@ export default function PresenterShow({ type, load, videoUrl, horses, muted, onC
         <div className="relative h-full flex flex-col items-center text-center px-10 pt-24 pb-10">
           <div
             key={`${line.scene}|${line.heading}`}
-            className={`flex-1 min-h-0 flex flex-col items-center justify-center presenter-in ${hosts ? 'w-[46%] self-end' : 'w-full'}`}
+            className={`flex-1 min-h-0 flex flex-col items-center justify-center presenter-in ${hosts ? 'w-[42%] self-end' : 'w-full'}`}
           >
             {shown.length === 1 && <Silks spec={shown[0].silksSpec} size={hosts ? 170 : party ? 230 : 190} className="mb-6" />}
             <h1
@@ -228,10 +228,10 @@ export default function PresenterShow({ type, load, videoUrl, horses, muted, onC
           animation: presenterZoom 40s ease-in-out infinite alternate;
         }
         .presenter-dim-left {
-          background: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 22%, transparent 31%);
+          background: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 21%, transparent 29%);
         }
         .presenter-dim-right {
-          background: linear-gradient(90deg, transparent 23%, rgba(0, 0, 0, 0.5) 32%, rgba(0, 0, 0, 0.5) 48%, transparent 60%);
+          background: linear-gradient(90deg, transparent 22%, rgba(0, 0, 0, 0.5) 30%, rgba(0, 0, 0, 0.5) 55%, transparent 66%);
         }
         .presenter-confetti {
           position: absolute;
