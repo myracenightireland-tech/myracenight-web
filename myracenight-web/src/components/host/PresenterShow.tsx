@@ -122,6 +122,20 @@ export default function PresenterShow({ type, load, videoUrl, horses, muted, onC
         <div className="absolute inset-0 presenter-zoom">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/presenters/hosts.jpg" alt="" className="w-full h-full object-cover object-left" />
+          {/* One looping clip per host, both always running so the cut is instant. The picture shows if a clip fails. */}
+          {(Object.keys(HOST_NAMES) as Speaker[]).map((host) => (
+            <video
+              key={host}
+              data-testid={`host-${host}`}
+              src={`/presenters/${host.toLowerCase()}.mp4`}
+              muted
+              autoPlay
+              loop
+              playsInline
+              preload="auto"
+              className={`absolute inset-0 w-full h-full object-cover object-left transition-opacity duration-300 ${line?.speaker === host ? 'opacity-100' : 'opacity-0'}`}
+            />
+          ))}
           {/* Dims whichever host is not talking. */}
           <div className={`absolute inset-0 presenter-dim-left transition-opacity duration-500 ${line?.speaker === 'MOSSIE' ? 'opacity-100' : 'opacity-0'}`} />
           <div className={`absolute inset-0 presenter-dim-right transition-opacity duration-500 ${line?.speaker === 'CORNELIUS' ? 'opacity-100' : 'opacity-0'}`} />
